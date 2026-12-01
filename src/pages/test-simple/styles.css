@@ -10,7 +10,12 @@
     border-radius: 4px;
 }
 
-#next-btn:hover, #restart-btn:hover, #try-again:hover, #exit-btn:hover  {
+#next-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+#next-btn:not(:disabled):hover, #restart-btn:hover, #try-again:hover, #exit-btn:hover{
     color: var(--text-color);
     background-color: var(--white);
     border: 2px solid var(--text-color);
