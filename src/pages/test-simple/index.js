@@ -1,7 +1,9 @@
 import { getBestScore, saveBestScore } from '../../data/records.js';
+import { getCurrentUser } from '../../data/auth.js';
 
 const MODE = 'simple';
 const TOTAL_QUESTIONS = 20;
+const PROGRESS_STORAGE_KEY = 'quiz_in_progress_v1';
 
 const QUESTIONS_POOL = [
   {
@@ -24,6 +26,53 @@ const QUESTIONS_POOL = [
   },
 ];
 
+const getProgressBucketKey = () => {
+  const user = getCurrentUser?.();
+  const playerId = user?.id ? String(user.id) : 'guest';
+  return `${playerId}:${MODE}`;
+};
+
+const readAllProgress = () => {
+  try {
+    const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeAllProgress = (data) => {
+  localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(data));
+};
+
+const loadSavedProgress = () => {
+  const all = readAllProgress();
+  const saved = all[getProgressBucketKey()];
+  if (!saved || !Array.isArray(saved.questions) || saved.questions.length === 0) {
+    return null;
+  }
+  return saved;
+};
+
+const saveProgress = (stateObj) => {
+  const all = readAllProgress();
+  all[getProgressBucketKey()] = {
+    questions: stateObj.questions,
+    currentIndex: stateObj.currentIndex,
+    score: stateObj.score,
+    answered: stateObj.answered,
+    updatedAt: Date.now(),
+  };
+  writeAllProgress(all);
+};
+
+const clearSavedProgress = () => {
+  const all = readAllProgress();
+  delete all[getProgressBucketKey()];
+  writeAllProgress(all);
+};
+
 const buildSessionQuestions = (pool, limit) => {
   if (!Array.isArray(pool) || pool.length === 0) return [];
   const session = [];
@@ -44,6 +93,7 @@ const dom = {
   answersList: document.querySelector('#answers-list'),
   feedbackText: document.querySelector('#feedback-text'),
   nextBtn: document.querySelector('#next-btn'),
+  exitBtn: document.querySelector('#exit-btn'),
   resultCard: document.querySelector('#result-card'),
   finalScore: document.querySelector('#final-score'),
   finalBest: document.querySelector('#final-best'),
@@ -74,8 +124,10 @@ const renderQuestion = () => {
     return;
   }
 
-  state.answered = false;
-  dom.nextBtn.disabled = true;
+  dom.nextBtn.disabled = !state.answered;
+  dom.nextBtn.textContent = state.currentIndex + 1 === TOTAL_QUESTIONS
+    ? 'Завершить тест'
+    : 'Следующий вопрос';
   dom.feedbackText.textContent = '';
   dom.feedbackText.className = 'quiz__feedback';
   dom.questionText.textContent = current.question;
@@ -86,7 +138,14 @@ const renderQuestion = () => {
     btn.type = 'button';
     btn.className = 'quiz__option';
     btn.textContent = optionText;
-    btn.addEventListener('click', () => handleAnswer(idx, btn));
+    if (state.answered) {
+      btn.disabled = true;
+      if (idx === current.correctIndex) {
+        btn.classList.add('is-correct');
+      }
+    } else {
+      btn.addEventListener('click', () => handleAnswer(idx, btn));
+    }
     dom.answersList.appendChild(btn);
   });
 
@@ -124,9 +183,13 @@ const handleAnswer = (selectedIdx, clickedBtn) => {
   dom.nextBtn.textContent = state.currentIndex + 1 === TOTAL_QUESTIONS
     ? 'Завершить тест'
     : 'Следующий вопрос';
+
+  saveProgress(state);
 };
 
 const finishQuiz = () => {
+  clearSavedProgress();
+
   const { bestScore, isNewRecord } = saveBestScore(MODE, state.score);
   state.bestScore = bestScore;
 
@@ -140,7 +203,8 @@ const finishQuiz = () => {
   dom.newRecordBadge.hidden = !isNewRecord;
 };
 
-const startQuiz = () => {
+const startFreshQuiz = () => {
+  clearSavedProgress();
   state.score = 0;
   state.currentIndex = 0;
   state.answered = false;
@@ -151,7 +215,25 @@ const startQuiz = () => {
   dom.questionCard.hidden = false;
   dom.nextBtn.textContent = 'Следующий вопрос';
 
+  saveProgress(state);
   renderQuestion();
+};
+
+const initQuiz = () => {
+  state.bestScore = getBestScore(MODE);
+  const saved = loadSavedProgress();
+
+  if (saved) {
+    state.questions = saved.questions;
+    state.currentIndex = Math.min(Number(saved.currentIndex) || 0, TOTAL_QUESTIONS - 1);
+    state.score = Number(saved.score) || 0;
+    state.answered = Boolean(saved.answered);
+    dom.resultCard.hidden = true;
+    dom.questionCard.hidden = false;
+    renderQuestion();
+  } else {
+    startFreshQuiz();
+  }
 };
 
 dom.nextBtn.addEventListener('click', () => {
@@ -161,10 +243,17 @@ dom.nextBtn.addEventListener('click', () => {
     finishQuiz();
   } else {
     state.currentIndex += 1;
+    state.answered = false;
+    saveProgress(state);
     renderQuestion();
   }
 });
 
-dom.restartBtn.addEventListener('click', startQuiz);
+dom.exitBtn?.addEventListener('click', () => {
+  saveProgress(state);
+  window.location.href = '../welcome-page/index.html';
+});
 
-startQuiz();
+dom.restartBtn.addEventListener('click', startFreshQuiz);
+
+initQuiz();

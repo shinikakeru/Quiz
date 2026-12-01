@@ -1,4 +1,4 @@
-#next-btn, #restart-btn, #try-again {
+#next-btn, #restart-btn, #try-again, #exit-btn {
     display: inline-block;
     text-decoration: none;
     text-align: center;
@@ -10,7 +10,7 @@
     border-radius: 4px;
 }
 
-#next-btn:hover, #restart-btn:hover, #try-again:hover  {
+#next-btn:hover, #restart-btn:hover, #try-again:hover, #exit-btn:hover  {
     color: var(--text-color);
     background-color: var(--white);
     border: 2px solid var(--text-color);
