@@ -40,7 +40,7 @@
     display: flex;
     position: fixed;
     top: 0px;
-    left: 0p;
+    left: 0px;
     width: 100%;
     min-height: 60px;
     justify-content: space-between;
@@ -97,4 +97,4 @@ header p {
     border-top: 2px solid var(--border-color);
 }
 
-[hidden] { display: none !important; }
+.body a[hidden] { display: none; }
