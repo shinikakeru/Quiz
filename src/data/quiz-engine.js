@@ -1,17 +1,8 @@
 import { getBestScore, saveBestScore } from './records.js';
 import { getCurrentUser } from './auth.js';
+import { buildSessionQuestions } from './session-builder.js';
 
 const PROGRESS_STORAGE_KEY = 'quiz_in_progress_v1';
-
-const buildSessionQuestions = (pool, limit) => {
-  if (!Array.isArray(pool) || pool.length === 0) return [];
-  const session = [];
-  for (let i = 0; i < limit; i += 1) {
-    const item = pool[i % pool.length];
-    session.push({ ...item, sessionIndex: i });
-  }
-  return session;
-};
 
 export const initQuizPage = ({ mode, questionsPool, totalQuestions = 20 }) => {
   const getProgressBucketKey = () => {
